@@ -1,0 +1,22 @@
+{
+  "name": "3d-generator",
+  "version": "0.1.0",
+  "description": "Shared page, form, 3D viewer and downloads for parametric 3D print generators in the browser",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./worker": "./src/worker.js",
+    "./stl": "./src/stl.js",
+    "./vite": "./src/vite.js",
+    "./style.css": "./src/style.css"
+  },
+  "files": ["src"],
+  "scripts": {
+    "test": "node --test"
+  },
+  "peerDependencies": {
+    "three": ">=0.187.0"
+  },
+  "repository": "github:StefanRiese/3d-generator",
+  "license": "MIT"
+}
