@@ -9,7 +9,7 @@ and [maze-box-generator](https://github.com/StefanRiese/maze-box-generator).
 ## Use
 
 ```sh
-npm install three github:StefanRiese/3d-generator#v0.1.0
+npm install three github:StefanRiese/3d-generator#v0.2.0
 ```
 
 `index.html` only needs the title, the icon, `src/style.css` and `src/main.js`; the page is built by the script.

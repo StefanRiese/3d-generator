@@ -128,7 +128,7 @@ fieldset > .seg button { padding: 8px 10px; font-weight: 600; }
 .obj-head, .obj { display: grid; gap: 4px; align-items: center; }
 .obj-head { font-size: 0.75rem; color: var(--muted); }
 .obj { margin: 3px 0; }
-.obj input {
+.obj input, .obj select {
   width: 100%; padding: 3px 5px; font: inherit; font-size: 0.85rem; min-width: 0;
   border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--text);
 }
@@ -186,3 +186,10 @@ legend + * { clear: both; }
 #show summary { padding: 6px 10px; cursor: pointer; }
 #parts { display: flex; flex-direction: column; padding: 0 4px 4px; max-height: 50vh; overflow: auto; }
 #parts label { border: none; background: none; padding: 3px 6px; }
+
+/* text field: the rest of the line */
+.row.text { grid-template-columns: 90px minmax(0, 1fr) 22px; }
+.row input[type="text"] {
+  width: 100%; min-width: 0; padding: 4px 6px; font: inherit; font-size: 0.85rem;
+  border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--text);
+}

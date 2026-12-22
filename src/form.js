@@ -12,9 +12,13 @@ import { esc } from "./util.js";
  *              "checkbox" (0 / 1)
  *              "choice": buttons, options = [{ v, label }]
  *              "select": drop-down, options = [{ v, label }]
+ *              "text": text field; maxLength?, placeholder?
  *              "list": table, columns = [{ f, label, type?, min, max, step, when? }],
- *                kept as text "a:b:c;…"; newItem, itemLabel
+ *                kept as text "a:b:c;…"; newItem, itemLabel; a column's type is
+ *                none (number), "text", or "select" with options = [{ v, label }]
  *              or a key of `types`
+ *
+ * A setting whose default is a string is kept as text, every other one as a number.
  *
  * types: { name: (p, value, onChange, kind) → { row, get, set, context?, hooks? } }
  *   context(P) runs whenever a setting changed; an editor that rebuilds its
@@ -37,7 +41,7 @@ export function createForm(form, { kinds, store, types = {}, migrate, onNew, onC
     for (const [key, v] of entries) {
       const p = params.find((x) => x.key === key);
       if (!p) continue;
-      if (p.type === "list") out[key] = String(v);
+      if (p.type === "list" || typeof p.value === "string") out[key] = String(v);
       else if (v !== "" && v !== null && Number.isFinite(Number(v))) out[key] = Number(v);
     }
     return out;
@@ -104,11 +108,7 @@ export function createForm(form, { kinds, store, types = {}, migrate, onNew, onC
       if (preset) replace({ ...kinds[kind].defaults, ...preset.values });
     });
     fs.querySelectorAll("button[data-kind]").forEach((b) => b.addEventListener("click", () => {
-      if (b.dataset.kind === kind) return;
-      values[kind] = params();
-      kind = b.dataset.kind;
-      summary = "";
-      replace(values[kind]);
+      if (b.dataset.kind !== kind) open(b.dataset.kind);
     }));
     return fs;
   }
@@ -146,6 +146,16 @@ export function createForm(form, { kinds, store, types = {}, migrate, onNew, onC
     check.checked = !!value;
     check.addEventListener("change", switched);
     return { get: () => (check.checked ? 1 : 0), set: (x) => { check.checked = !!x; }, controls: [check] };
+  }
+
+  function textRow(row, p, value, hint, id) {
+    row.classList.add("text");
+    row.innerHTML = `<label for="${id}">${p.label}</label><input type="text" id="${id}" maxlength="${p.maxLength ?? 200}"
+      placeholder="${esc(p.placeholder ?? "")}" />${hint}`;
+    const input = row.querySelector("input");
+    input.value = value;
+    input.addEventListener("input", changed);
+    return { get: () => input.value, set: (x) => { input.value = x; }, controls: [input] };
   }
 
   function numberRow(row, p, value, hint, id) {
@@ -198,7 +208,7 @@ export function createForm(form, { kinds, store, types = {}, migrate, onNew, onC
       } else {
         const row = document.createElement("div");
         row.className = "row";
-        const make = { choice: choiceRow, select: selectRow, checkbox: checkRow }[p.type] ?? numberRow;
+        const make = { choice: choiceRow, select: selectRow, checkbox: checkRow, text: textRow }[p.type] ?? numberRow;
         entry = { row, ...make(row, p, vals[p.key], hint, id) };
       }
       inputs[p.key] = { ...entry, p };
@@ -268,6 +278,19 @@ export function createForm(form, { kinds, store, types = {}, migrate, onNew, onC
     onNew();
     onChange();
   }
+  /** The settings of any kind, also of one that is not shown. */
+  function valuesOf(k) {
+    return k === kind ? params() : { ...values[k] };
+  }
+  /** Shows a kind; `vals` replace its settings (missing ones: defaults), without them it stays as it was. */
+  function open(k, vals) {
+    if (!Object.hasOwn(kinds, k)) throw new Error(`unknown kind ${k}`);
+    values[kind] = params();
+    if (vals) values[k] = { ...kinds[k].defaults, ...vals };
+    if (k !== kind) summary = "";
+    kind = k;
+    replace(values[k]);
+  }
   function setSummary(html) {
     summary = html;
     summaryEl.innerHTML = html;
@@ -279,7 +302,7 @@ export function createForm(form, { kinds, store, types = {}, migrate, onNew, onC
   buildForm(values[kind]);
   return {
     get kind() { return kind; },
-    params, replace, sync, hash, save, setSummary,
+    params, valuesOf, open, replace, sync, hash, save, setSummary,
     reset: () => replace(kinds[kind].defaults),
   };
 }
@@ -293,7 +316,7 @@ function listEditor(p, value, onChange) {
   const item = p.itemLabel ?? "item";
   const parse = (v) => String(v ?? "").split(";").map((e) => e.split(":")).filter((f) => f.length === cols.length)
     .map((f) => Object.fromEntries(cols.map((c, k) => [c.f, c.type === "text" ? f[k] : Number(f[k])])));
-  const valid = (o) => cols.every((c) => c.type === "text" || (Number.isFinite(o[c.f]) && o[c.f] >= (c.min ?? 0)));
+  const valid = (o) => cols.every((c) => c.type === "text" || (c.type === "select" && c.options.some((x) => x.v === o[c.f])) || (c.type !== "select" && Number.isFinite(o[c.f]) && o[c.f] >= (c.min ?? 0)));
   const format = (list) => list.filter(valid)
     .map((o) => cols.map((c) => (c.type === "text" ? String(o[c.f]).replace(/[:;]/g, " ") : o[c.f])).join(":")).join(";");
   // columns may depend on other settings (when, label as a function); hidden
@@ -307,17 +330,20 @@ function listEditor(p, value, onChange) {
   let list = parse(value);
   const render = () => {
     const vis = shown();
-    const template = vis.map((c) => (c.type === "text" ? "minmax(0, 1.6fr)" : "minmax(0, 1fr)")).join(" ") + " 30px";
+    const template = vis.map((c) => (c.type ? "minmax(0, 1.6fr)" : "minmax(0, 1fr)")).join(" ") + " 30px";
     row.innerHTML = `<div class="obj-head" style="grid-template-columns:${template}">${vis.map((c) => `<span>${label(c)}</span>`).join("")}<span></span></div>
       ${list.map((o, i) => `<div class="obj" data-i="${i}" style="grid-template-columns:${template}">
         ${vis.map((c) => c.type === "text"
           ? `<input type="text" data-f="${c.f}" value="${esc(o[c.f])}" aria-label="${item} ${i + 1} ${label(c)}" />`
+          : c.type === "select"
+          ? `<select data-f="${c.f}" aria-label="${item} ${i + 1} ${label(c)}">${c.options.map((x) =>
+            `<option value="${x.v}"${x.v === o[c.f] ? " selected" : ""}>${esc(x.label)}</option>`).join("")}</select>`
           : `<input type="number" data-f="${c.f}" min="${c.min}" max="${c.max}" step="${c.step}" value="${o[c.f]}" aria-label="${item} ${i + 1} ${label(c)}" />`).join("")}
         <button type="button" class="del" aria-label="Remove ${item} ${i + 1}">×</button></div>`).join("")}
       <button type="button" class="add">Add ${item}</button>${p.hint ? `<div class="hint">${p.hint}</div>` : ""}`;
     row.querySelectorAll(".obj").forEach((el) => {
       const i = Number(el.dataset.i);
-      el.querySelectorAll("input").forEach((inp) => inp.addEventListener("input", () => {
+      el.querySelectorAll("input, select").forEach((inp) => inp.addEventListener("input", () => {
         const c = cols.find((x) => x.f === inp.dataset.f);
         list[i][c.f] = c.type === "text" ? inp.value : Number(inp.value);
         onChange();

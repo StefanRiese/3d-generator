@@ -1,6 +1,6 @@
 {
   "name": "3d-generator",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Shared page, form, 3D viewer and downloads for parametric 3D print generators in the browser",
   "type": "module",
   "exports": {
