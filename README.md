@@ -3,13 +3,14 @@
 Shared parts of browser-based generators for 3D-printable models: the page, the settings form,
 the 3D view, the build loop and the downloads. A generator only brings its settings and its geometry.
 
-Used by [skadis-generator](https://github.com/StefanRiese/skadis-generator) (where the look comes from)
-and [maze-box-generator](https://github.com/StefanRiese/maze-box-generator).
+Used by [skadis-generator](https://github.com/StefanRiese/skadis-generator) (where the look comes from),
+[maze-box-generator](https://github.com/StefanRiese/maze-box-generator)
+and [gridfinity-generator](https://github.com/StefanRiese/gridfinity-generator).
 
 ## Use
 
 ```sh
-npm install three github:StefanRiese/3d-generator#v0.2.0
+npm install three github:StefanRiese/3d-generator#v0.3.0
 ```
 
 `index.html` only needs the title, the icon, `src/style.css` and `src/main.js`; the page is built by the script.
@@ -60,7 +61,7 @@ createGenerator({
 | File | Content |
 |---|---|
 | `src/generator.js` | `createGenerator`: puts everything together, builds after every change |
-| `src/page.js` | page layout, links box, options in the corner of the 3D view (checkbox, slider, part list) |
+| `src/page.js` | page layout, links box, tabs for areas, options in the corner of the 3D view (checkbox, slider, part list) |
 | `src/form.js` | settings form: kinds, presets, all setting types, reset per setting, link and browser storage |
 | `src/viewer.js` | three.js view with lights and floor grid, light and dark |
 | `src/downloads.js` | download buttons |
@@ -68,6 +69,9 @@ createGenerator({
 | `src/stl.js` | binary STL, also in Node (`3d-generator/stl`) |
 | `src/vite.js` | base Vite config (`3d-generator/vite`) |
 | `src/style.css` | the look (`3d-generator/style.css`) |
+
+Mark only the few settings that nearly everyone needs with `main: true`. Every other group becomes a folded line, so give the
+groups names that say what is in them. A page with more than one task gets tabs with `addAreas`.
 
 The options are described in the comments above each function.
 

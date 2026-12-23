@@ -4,7 +4,8 @@ import { esc } from "./util.js";
  * The settings form: a switch between the kinds, presets, and one row per
  * setting. A setting is
  *   { key, label, group, value, hint?, main?, when?, enabled?, type?, … }
- *     main     always visible; the others are folded into "More settings"
+ *     main     always visible; every other group is folded into a line of its own,
+ *              marked "changed" while one of its settings differs from the default
  *     when     (P) → show the row; enabled: (P) → its inputs can be used
  *     type     none: slider with number field (min, max, step)
  *              "number": number field only (min, max?, step), with an optional
@@ -32,6 +33,7 @@ export function createForm(form, { kinds, store, types = {}, migrate, onNew, onC
   let kind = first;
   let inputs = {};
   let summary = "", summaryEl;
+  const unfolded = new Set(); // folded groups the user opened; they stay open when the form is made anew
 
   // ---------------------------------------------------------- saved designs
   /** Known settings of one kind from [key, value] pairs, on top of its defaults. */
@@ -98,7 +100,7 @@ export function createForm(form, { kinds, store, types = {}, migrate, onNew, onC
     if (!several && !presets.length) return null;
     const fs = document.createElement("fieldset");
     fs.innerHTML = `<legend>${several ? "Make" : "Preset"}</legend>
-      ${several ? `<div class="seg" role="group" aria-label="What to make">${Object.entries(kinds)
+      ${several ? `<div class="seg kinds" role="group" aria-label="What to make">${Object.entries(kinds)
         .map(([k, d]) => `<button type="button" data-kind="${k}" aria-pressed="${k === kind}">${esc(d.label)}</button>`).join("")}</div>` : ""}
       ${presets.length ? `<select id="presets" aria-label="Start from a preset"><option value="">Start from a preset…</option>${presets
         .map((x, i) => `<option value="${i}">${esc(x.name)}</option>`).join("")}</select>` : ""}`;
@@ -187,18 +189,18 @@ export function createForm(form, { kinds, store, types = {}, migrate, onNew, onC
     inputs = {};
     const head = kindSwitch();
     if (head) form.append(head);
-    const { params: list, defaults } = kinds[kind];
-    // main settings always visible, everything else folded away
-    const more = document.createElement("details");
-    more.id = "more";
-    more.innerHTML = "<summary>More settings</summary>";
+    const { params: list } = kinds[kind];
+    // main settings always visible, the other groups one by one folded away
+    const folds = document.createElement("div");
+    folds.id = "folds";
     let fs;
     for (const p of list) {
-      if (!fs || fs.dataset.group !== p.group) {
+      if (!fs || fs.dataset.group !== p.group || !!fs.closest(".fold") === !!p.main) {
         fs = document.createElement("fieldset");
         fs.dataset.group = p.group;
         fs.innerHTML = `<legend>${p.group}</legend>`;
-        (p.main ? form : more).append(fs);
+        if (p.main) form.append(fs);
+        else folds.append(fold(p.group, fs));
       }
       const id = `p-${p.key}`;
       const hint = p.hint ? `<div class="hint">${p.hint}</div>` : "";
@@ -220,12 +222,21 @@ export function createForm(form, { kinds, store, types = {}, migrate, onNew, onC
     summaryEl.setAttribute("aria-live", "polite");
     form.append(summaryEl);
     setSummary(summary);
-    if (more.querySelector("fieldset")) form.append(more);
+    if (folds.childElementCount) form.append(folds);
     for (const [k, entry] of Object.entries(inputs)) addRevert(k, entry);
     sync();
     syncReverts();
-    // open it when a shared link changes one of the folded values
-    more.open = list.some((p) => !p.main && vals[p.key] !== defaults[p.key]);
+  }
+
+  /** A line with the name of the group that opens its settings. */
+  function fold(group, fs) {
+    const d = document.createElement("details");
+    d.className = "fold";
+    d.innerHTML = `<summary>${group}<span class="changed">changed</span></summary>`;
+    d.open = unfolded.has(group);
+    d.addEventListener("toggle", () => (d.open ? unfolded.add(group) : unfolded.delete(group)));
+    d.append(fs);
+    return d;
   }
 
   // small ↺ behind each setting, shown once it differs from the default
@@ -264,6 +275,8 @@ export function createForm(form, { kinds, store, types = {}, migrate, onNew, onC
     for (const entry of Object.values(inputs)) entry.context?.(P);
     for (const fs of form.querySelectorAll("fieldset[data-group]")) {
       fs.hidden = ![...fs.querySelectorAll(":scope > .row")].some((r) => !r.hidden);
+      const d = fs.closest(".fold");
+      if (d) d.hidden = fs.hidden;
     }
   }
 

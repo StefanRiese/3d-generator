@@ -65,6 +65,30 @@ export function mountPage({ title, sub, logo = "./logo.svg", repo, version, cred
   };
 }
 
+/**
+ * Tabs above the form that split a page into areas, e.g. single parts and a planner.
+ * items = [{ label, onClick }], or { label, href } for an area that is a page of its own.
+ * Returns show(index), which marks the area that is open.
+ */
+export function addAreas(form, items) {
+  const nav = document.createElement("nav");
+  nav.id = "areas";
+  nav.setAttribute("aria-label", "Areas");
+  const tabs = items.map(({ label, href, onClick }) => {
+    const t = document.createElement(href ? "a" : "button");
+    if (href) t.href = href;
+    else {
+      t.type = "button";
+      t.addEventListener("click", () => { if (!t.hasAttribute("aria-current")) onClick(); });
+    }
+    t.textContent = label;
+    return t;
+  });
+  nav.append(...tabs);
+  form.before(nav);
+  return (index) => tabs.forEach((t, i) => (i === index ? t.setAttribute("aria-current", "page") : t.removeAttribute("aria-current")));
+}
+
 /** Checkbox in the upper right corner of the view; returns its input. */
 export function addToggle(root, label, checked, onChange) {
   const el = document.createElement("label");

@@ -105,10 +105,32 @@ button.primary { width: 100%; background: var(--accent); border-color: var(--acc
 h1 { display: flex; align-items: center; gap: 10px; }
 h1 img { flex: none; }
 
-#more { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 10px; }
-#more summary { cursor: pointer; font-weight: 600; font-size: 0.95rem; color: var(--muted); }
-#more summary:hover { color: var(--text); }
-#more[open] summary { margin-bottom: 4px; }
+/* areas of a page: tabs over the whole width */
+#areas { display: flex; margin: 0 -20px 14px; border-bottom: 1px solid var(--line); }
+#areas > * {
+  flex: 1; padding: 9px 4px; border: none; border-bottom: 3px solid transparent; border-radius: 0; background: none;
+  font: inherit; font-size: 0.95rem; font-weight: 600; text-align: center; text-decoration: none; color: var(--muted); cursor: pointer;
+}
+#areas > :hover, #areas > [aria-current] { color: var(--text); }
+#areas > [aria-current] { border-bottom-color: var(--accent); }
+#areas > :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* what to make: the buttons speak for themselves; more than three go in pairs */
+fieldset:has(> .kinds) { margin-top: 0; }
+fieldset:has(> .kinds) > legend { display: none; }
+.kinds:has(> :nth-child(4)) { display: grid; grid-template-columns: 1fr 1fr; }
+
+/* folded groups: a line each */
+#folds { margin-top: 16px; border-bottom: 1px solid var(--line); }
+#folds:not(:has(> .fold:not([hidden]))) { display: none; }
+.fold { border-top: 1px solid var(--line); }
+.fold[hidden] { display: none; }
+.fold > summary { padding: 9px 0; cursor: pointer; font-size: 0.9rem; font-weight: 600; }
+.fold > summary:hover { color: var(--accent); }
+.fold > fieldset { margin: 0; padding-bottom: 12px; }
+.fold > fieldset > legend { display: none; }
+.fold .changed { display: none; float: right; font-size: 0.75rem; font-weight: 400; color: var(--accent); }
+.fold:has(.row:not([hidden]) .revert:not(.off)) .changed { display: inline; }
 
 .row.check { display: flex; flex-wrap: wrap; align-items: center; }
 .row.check .revert { margin-left: auto; }
